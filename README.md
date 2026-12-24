@@ -23,6 +23,18 @@ Open http://localhost:8000, go to Settings, save the key and add a channel.
 The app is plain static files with no build step, so any static host works.
 Opening `index.html` directly from disk does not.
 
+## Put it online with GitHub Pages
+
+1. Merge the app into the `main` branch.
+2. On a free GitHub plan the repository must be public: **Settings > General > Danger Zone > Change visibility**.
+3. In **Settings > Pages**, choose **Deploy from a branch**, then `main` and `/ (root)`, and save.
+4. After a minute or two the app is at https://fadhilaq.github.io/youtube-filter/.
+5. In the Google Cloud console, restrict the API key to the website `https://fadhilaq.github.io/*`.
+   Use the address without `/youtube-filter`, because browsers send Google only the first part.
+   Add `http://localhost:8000/*` too if you also run it on your computer.
+
+The page is public, but it contains no key or approved list. Enter those on each device.
+
 ## Set it up for a child
 
 1. Add the approved channels and playlists, then set a parent PIN in Settings.
