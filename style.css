@@ -1,13 +1,13 @@
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f5f7f6, #141a18);
-  --surface: light-dark(#ffffff, #1e2623);
-  --text: light-dark(#17211d, #e6edea);
-  --muted: light-dark(#56645e, #9dada6);
-  --line: light-dark(#cfd8d4, #36423d);
-  --accent: light-dark(#1c6650, #7fd0b4);
-  --on-accent: light-dark(#ffffff, #10241d);
-  --error: light-dark(#a3271c, #ffa79e);
+  --bg: light-dark(#f9f9f9, #121212);
+  --surface: light-dark(#ffffff, #212121);
+  --text: light-dark(#161616, #f1f1f1);
+  --muted: light-dark(#5c5c5c, #aaaaaa);
+  --line: light-dark(#d6d6d6, #3d3d3d);
+  --accent: light-dark(#cc0010, #ff8078);
+  --on-accent: light-dark(#ffffff, #2b0003);
+  --error: light-dark(#8f2d00, #ffb68a);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -46,7 +46,9 @@ button[type=submit], .button { background: var(--accent); border-color: var(--ac
 .length { position: absolute; right: .4rem; bottom: .4rem; background: #000c; color: #fff; font-size: .8rem; padding: 0 .4rem; border-radius: .25rem; }
 .meta, .status, small { color: var(--muted); font-size: .9rem; }
 small { display: block; }
-.error { color: var(--error); }
+/* The theme is red, so errors also carry a symbol. */
+.error { color: var(--error); font-weight: 600; }
+.error:not(:empty)::before { content: "⚠ "; }
 
 .empty { max-width: 32rem; margin: 15vh auto; text-align: center; }
 .empty ul { margin: 1rem 0; font-weight: 600; }
@@ -59,10 +61,10 @@ body:has(.watch) > header { display: none; }
 .home {
   justify-self: start; display: inline-flex; align-items: center; gap: .75rem;
   min-height: 4.5rem; padding: .5rem 2rem .5rem 1.25rem; border-radius: 1.25rem;
-  background: #ffd166; color: #10241d; font-size: 1.75rem; font-weight: 700; text-decoration: none;
+  background: #d9000f; color: #fff; font-size: 1.75rem; font-weight: 700; text-decoration: none;
 }
 .home img { width: 3rem; height: 3rem; }
-.home:active { background: #f2bd45; }
+.home:active { background: #a8000c; }
 .suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .suggestions .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .25rem; }
 .suggestions .meta { display: none; }
