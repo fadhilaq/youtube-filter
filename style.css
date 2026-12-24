@@ -5,8 +5,8 @@
   --text: light-dark(#161616, #f1f1f1);
   --muted: light-dark(#5c5c5c, #aaaaaa);
   --line: light-dark(#d6d6d6, #3d3d3d);
-  --accent: light-dark(#cc0010, #ff8078);
-  --on-accent: light-dark(#ffffff, #2b0003);
+  --accent: light-dark(#c01035, #ff8298);
+  --on-accent: light-dark(#ffffff, #2b000a);
   --error: light-dark(#8f2d00, #ffb68a);
 }
 * { box-sizing: border-box; }
@@ -61,10 +61,10 @@ body:has(.watch) > header { display: none; }
 .home {
   justify-self: start; display: inline-flex; align-items: center; gap: .75rem;
   min-height: 4.5rem; padding: .5rem 2rem .5rem 1.25rem; border-radius: 1.25rem;
-  background: #d9000f; color: #fff; font-size: 1.75rem; font-weight: 700; text-decoration: none;
+  background: #d4143c; color: #fff; font-size: 1.75rem; font-weight: 700; text-decoration: none;
 }
 .home img { width: 3rem; height: 3rem; }
-.home:active { background: #a8000c; }
+.home:active { background: #a30d2c; }
 .suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .suggestions .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .25rem; }
 .suggestions .meta { display: none; }

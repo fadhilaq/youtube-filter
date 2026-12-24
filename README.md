@@ -1,4 +1,4 @@
-# youtube-filter
+# starD
 
 A small web app that shows only the YouTube channels and playlists you approve.
 It has no YouTube recommendations, comments or autoplay, and it hides Shorts-length videos.
