@@ -16,6 +16,7 @@ header, main { max-width: 76rem; margin: 0 auto; padding: 1rem; }
 header { display: flex; justify-content: space-between; align-items: center; }
 header a { color: var(--accent); padding: .5rem 0; text-decoration: none; }
 header .brand { color: var(--text); font-weight: 700; font-size: 1.15rem; }
+nav { display: flex; gap: 1.25rem; }
 h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 .5rem; overflow-wrap: anywhere; }
 h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
 ul { list-style: none; margin: 0; padding: 0; }
@@ -90,5 +91,13 @@ body:has(.watch) > header { display: none; }
 .sources li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem 0; }
 .sources span { min-width: 0; overflow-wrap: anywhere; }
 .sources .none { color: var(--muted); }
+.totals { font-size: 1.15rem; margin: 0; }
+.watched { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: .75rem; align-items: center; padding: .4rem 0; color: inherit; text-decoration: none; }
+.watched .title { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.watched:hover .title { color: var(--accent); }
+.settings p a, .guide li a { color: var(--accent); }
+.guide ol { margin: 0; padding-left: 1.5rem; }
+.guide li { margin-bottom: .6rem; }
+.guide code { overflow-wrap: anywhere; }
 .toggle { display: flex; gap: .75rem; padding: .5rem 0; cursor: pointer; }
 .toggle input { width: 1.2rem; height: 1.2rem; margin-top: .15rem; flex: none; accent-color: var(--accent); }

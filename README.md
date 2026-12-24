@@ -5,15 +5,25 @@ The name is short for "starred".
 It has no YouTube recommendations, comments or autoplay, and it hides Shorts-length videos.
 While a video plays, it suggests up to four others, only from your starred list.
 
-## Get a YouTube API key
+## Use it yourself
 
-1. Open the [Google Cloud console](https://console.cloud.google.com/) and create a project.
-2. Enable **YouTube Data API v3** for it.
-3. Under **Credentials**, create an API key.
-4. Restrict the key to the YouTube Data API v3 and, once the app is hosted, to its web address.
+Open https://fadhilaq.github.io/youtube-filter/ and follow the
+[setup guide](https://fadhilaq.github.io/youtube-filter/#/guide). In short:
 
-The key is entered in the app's settings and stays in that browser. Do not commit it.
+1. Create a free YouTube Data API v3 key in the [Google Cloud console](https://console.cloud.google.com/).
+   No payment card is needed.
+2. Restrict it to **YouTube Data API v3** and to the website `https://fadhilaq.github.io/*`
+   (or your own address, if you host a copy).
+3. In the app's Settings, save the key.
+4. Star channels by pasting an @handle or channel link, or a playlist link.
+
+Your key, list and history stay in your own browser. Do not commit or share the key.
 Refreshing costs roughly 1 to 2 quota units per starred channel; the free default is 10,000 a day.
+
+## History and watch time
+
+History shows what was played on this device and for how long, per day, for the last 30 days.
+It is locked by the parent PIN. Time counts only while a video is playing, and is not copied by setup links.
 
 ## Run it
 

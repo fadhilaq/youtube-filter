@@ -13,3 +13,22 @@ export function load() {
 export function save(settings) {
   localStorage.setItem(KEY, JSON.stringify(settings));
 }
+
+const HISTORY_KEY = 'youtube-filter-history';
+
+export function loadHistory() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(HISTORY_KEY));
+    return Array.isArray(entries) ? entries : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHistory(entries) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(entries));
+  } catch {
+    // Storage is full: playing the video matters more than recording it.
+  }
+}
