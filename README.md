@@ -1,8 +1,9 @@
 # starD
 
-A small web app that shows only the YouTube channels and playlists you approve.
+A small web app that shows only the YouTube channels and playlists you star.
+The name is short for "starred".
 It has no YouTube recommendations, comments or autoplay, and it hides Shorts-length videos.
-While a video plays, it suggests up to four others, only from your approved list.
+While a video plays, it suggests up to four others, only from your starred list.
 
 ## Get a YouTube API key
 
@@ -12,7 +13,7 @@ While a video plays, it suggests up to four others, only from your approved list
 4. Restrict the key to the YouTube Data API v3 and, once the app is hosted, to its web address.
 
 The key is entered in the app's settings and stays in that browser. Do not commit it.
-Refreshing costs roughly 1 to 2 quota units per approved channel; the free default is 10,000 a day.
+Refreshing costs roughly 1 to 2 quota units per starred channel; the free default is 10,000 a day.
 
 ## Run it
 
@@ -20,7 +21,7 @@ Refreshing costs roughly 1 to 2 quota units per approved channel; the free defau
 npm start
 ```
 
-Open http://localhost:8000, go to Settings, save the key and add a channel.
+Open http://localhost:8000, go to Settings, save the key and star a channel.
 The app is plain static files with no build step, so any static host works.
 Opening `index.html` directly from disk does not.
 
@@ -34,7 +35,7 @@ Opening `index.html` directly from disk does not.
    Use the address without `/youtube-filter`, because browsers send Google only the first part.
    Add `http://localhost:8000/*` too if you also run it on your computer.
 
-The page is public, but it contains no key or approved list. Enter those on each device.
+The page is public, but it contains no key or starred list. Enter those on each device.
 
 ## Install it on an Android tablet
 
@@ -49,14 +50,14 @@ The link contains your API key, so do not share it, and delete the message after
 
 ## Set it up for a child
 
-1. Add the approved channels and playlists, then set a parent PIN in Settings.
+1. Star the channels and playlists, then set a parent PIN in Settings.
 2. Block youtube.com as a site using the device's parental controls. Allow the app's own address,
    and check that videos still play: the embedded player loads from `www.youtube-nocookie.com`
    and its script from `www.youtube.com/iframe_api`, so some blockers will stop it too.
-3. Watch a few videos in the app yourself first. Approving a channel approves everything it uploads
+3. Watch a few videos in the app yourself first. Starring a channel approves everything it uploads
    later; a playlist is narrower, but its owner can still add to it.
 
-If you forget the PIN, clear the browser's data for the app. That also removes the key and the approved list.
+If you forget the PIN, clear the browser's data for the app. That also removes the key and the starred list.
 
 ## Test
 
@@ -67,7 +68,7 @@ npm test
 ## Limits
 
 - The API does not label Shorts, so the filter hides every video of 3 minutes or less. You can turn it off.
-- Search covers only videos already loaded from your approved list.
+- Search covers only videos already loaded from your starred list.
 - Settings are saved per browser. A setup link copies them to another device, but does not keep them in sync.
 - The video is YouTube's own embedded player. It can show ads, suggestions while paused, and links to youtube.com.
 - This filters the app, not the device: it does not block youtube.com.

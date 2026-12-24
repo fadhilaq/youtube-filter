@@ -80,10 +80,10 @@ function card(v) {
 async function renderFeed(id) {
   if (!settings.apiKey || !settings.sources.length) {
     main.replaceChildren(el('section', { className: 'empty' },
-      el('h1', {}, 'Nothing here until you approve it'),
+      el('h1', {}, 'Nothing here until you star it'),
       el('p', {}, settings.apiKey
-        ? 'Add the first channel or playlist you want to watch.'
-        : 'Add a YouTube API key, then the channels you want to watch.'),
+        ? 'Star the first channel or playlist you want to watch.'
+        : 'Add a YouTube API key, then star the channels you want to watch.'),
       el('a', { className: 'button', href: '#/settings' }, 'Open settings')));
     return;
   }
@@ -123,7 +123,7 @@ async function renderFeed(id) {
         'aria-label': 'Show videos from',
         onchange: (e) => { view.sourceId = e.target.value; draw(); },
       },
-      el('option', { value: '' }, 'Everything approved'),
+      el('option', { value: '' }, 'All starred'),
       ...settings.sources.map((s) => el('option', { value: s.id, selected: s.id === view.sourceId }, s.title))),
       el('button', { type: 'button', onclick: () => { resetFeed(); fetchMore(); } }, 'Refresh')),
     errors, status, grid, more);
@@ -143,7 +143,7 @@ async function findApproved(videoId) {
 async function renderWatch(id, videoId) {
   main.replaceChildren(el('p', { className: 'status', role: 'status' }, 'Loading video…'));
   let video;
-  let problem = 'This video is not from a channel or playlist you approved.';
+  let problem = 'This video is not from a channel or playlist you starred.';
   try {
     video = await findApproved(videoId);
   } catch (err) {
@@ -172,7 +172,7 @@ async function renderWatch(id, videoId) {
       el('img', { src: 'icons/home.svg', alt: '' }), 'Home'),
     el('article', {}, box,
       el('h1', {}, video.title), el('p', { className: 'meta' }, video.channelTitle)),
-    el('ul', { className: 'suggestions', 'aria-label': 'More approved videos' }, ...suggestions.map(card))));
+    el('ul', { className: 'suggestions', 'aria-label': 'More starred videos' }, ...suggestions.map(card))));
   start();
 }
 
@@ -237,7 +237,7 @@ function renderSetup(text) {
   };
   main.replaceChildren(el('section', { className: 'empty' },
     el('h1', {}, 'Set up this device?'),
-    el('p', {}, "This replaces this device's API key, filters and approved list with:"),
+    el('p', {}, "This replaces this device's API key, filters and starred list with:"),
     el('ul', {}, ...(data.sources.length
       ? data.sources.map((s) => el('li', {}, s.title)) : [el('li', {}, 'No channels or playlists')])),
     el('p', {}, data.pin ? 'The parent PIN from the other device will be used.' : 'The link has no parent PIN.'),
@@ -271,7 +271,7 @@ function renderSettings() {
 
   const keyInput = el('input', { id: 'key', type: 'password', autocomplete: 'off', value: settings.apiKey });
   const sourceInput = el('input', { id: 'source', placeholder: '@handle or YouTube link', autocomplete: 'off' });
-  const addButton = el('button', { type: 'submit' }, 'Add');
+  const addButton = el('button', { type: 'submit' }, 'Star');
 
   const addSource = async (e) => {
     e.preventDefault();
@@ -283,13 +283,13 @@ function renderSettings() {
     try {
       const source = await resolveSource(settings.apiKey, parsed);
       if (settings.sources.some((s) => s.id === source.id)) {
-        say(`${source.title} is already on your list.`);
+        say(`${source.title} is already starred.`);
       } else {
         settings.sources = [...settings.sources, source];
         save(settings);
         resetFeed();
         drawList();
-        say(`Added ${source.title}.`);
+        say(`Starred ${source.title}.`);
       }
       sourceInput.value = '';
     } catch (err) {
@@ -351,7 +351,7 @@ function renderSettings() {
   main.replaceChildren(el('div', { className: 'settings' },
     el('h1', {}, 'Settings'), message,
     el('section', {},
-      el('h2', {}, 'Approved channels and playlists'),
+      el('h2', {}, 'Starred channels and playlists'),
       el('form', { onsubmit: addSource },
         el('label', { htmlFor: 'source' }, 'Channel or playlist'),
         el('div', { className: 'row' }, sourceInput, addButton)),
@@ -370,7 +370,7 @@ function renderSettings() {
       removePin),
     el('section', {},
       el('h2', {}, 'Set up another device'),
-      el('p', { className: 'meta' }, 'Copies a link with your API key, approved list, filters and PIN. Send it only to yourself. Later changes need a new link.'),
+      el('p', { className: 'meta' }, 'Copies a link with your API key, starred list, filters and PIN. Send it only to yourself. Later changes need a new link.'),
       el('button', { type: 'button', onclick: copyLink }, 'Copy setup link'),
       el('div', { className: 'row' }, linkBox)),
     el('section', {},
