@@ -1,4 +1,6 @@
-# starD
+# star.D
+
+<img src="icons/logo.svg" alt="star.D logo" width="320">
 
 A small web app that shows only the YouTube channels and playlists you star.
 The name is short for "starred".

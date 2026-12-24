@@ -13,10 +13,12 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.5 system-ui, sans-serif; }
 header, main { max-width: 76rem; margin: 0 auto; padding: 1rem; }
-header { display: flex; justify-content: space-between; align-items: center; }
+header { padding-block: 1.25rem; gap: 1rem; display: flex; justify-content: space-between; align-items: center; }
 header a { color: var(--accent); padding: .5rem 0; text-decoration: none; }
-header .brand { color: var(--text); font-weight: 700; font-size: 1.15rem; }
-nav { display: flex; gap: 1.25rem; }
+header .brand { color: light-dark(#d2103a, #ff5c7c); flex: none; padding: 0; }
+.brand svg { display: block; height: clamp(2.6rem, 9vw, 4.5rem); width: auto; }
+header nav a { font-size: clamp(1rem, 2.4vw, 1.2rem); font-weight: 600; }
+nav { display: flex; gap: clamp(.75rem, 2.5vw, 1.75rem); }
 h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 .5rem; overflow-wrap: anywhere; }
 h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
 ul { list-style: none; margin: 0; padding: 0; }
@@ -62,7 +64,7 @@ body:has(.watch) > header { display: none; }
 .home {
   justify-self: start; display: inline-flex; align-items: center; gap: .75rem;
   min-height: 4.5rem; padding: .5rem 2rem .5rem 1.25rem; border-radius: 1.25rem;
-  background: #d4143c; color: #fff; font-size: 1.75rem; font-weight: 700; text-decoration: none;
+  background: #d2103a; color: #fff; font-size: 1.75rem; font-weight: 700; text-decoration: none;
 }
 .home img { width: 3rem; height: 3rem; }
 .home:active { background: #a30d2c; }
