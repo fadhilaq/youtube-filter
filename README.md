@@ -35,6 +35,15 @@ Opening `index.html` directly from disk does not.
 
 The page is public, but it contains no key or approved list. Enter those on each device.
 
+## Install it on an Android tablet
+
+1. Open the app's web address in Chrome on the tablet.
+2. Tap the three dots, then **Add to Home screen**, then **Install**.
+3. Open it from the new icon. It runs full screen, without an address bar.
+4. In Settings, enter the API key, add the approved list and set the PIN.
+
+The same API key works on several devices, but it has to be entered on each one.
+
 ## Set it up for a child
 
 1. Add the approved channels and playlists, then set a parent PIN in Settings.
