@@ -1,0 +1,273 @@
+import { formatDuration, parseSource, selectVideos } from './filters.js';
+import { getVideos, listVideoIds, resolveSource } from './youtube.js';
+import { load, save } from './store.js';
+import { play } from './player.js';
+
+const main = document.querySelector('main');
+const settings = load();
+const view = { sourceId: '', query: '' };
+let feed = newFeed();
+let stopPlayer = null;
+let renderId = 0; // Lets slow requests notice that the page has moved on.
+
+function newFeed() {
+  return { videos: new Map(), next: new Map(), errors: [], pending: null, loaded: false };
+}
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k in node) node[k] = v;
+    else node.setAttribute(k, v);
+  }
+  node.append(...children);
+  return node;
+}
+
+function resetFeed() {
+  feed = newFeed();
+}
+
+// Fetches the next page of every approved source that still has one.
+function loadPage(target = feed) {
+  target.pending ??= (async () => {
+    target.errors = [];
+    const sources = settings.sources.filter((s) => target.next.get(s.id) !== null);
+    const found = new Map();
+    await Promise.all(sources.map(async (source) => {
+      try {
+        const { ids, next } = await listVideoIds(settings.apiKey, source, target.next.get(source.id));
+        target.next.set(source.id, next);
+        for (const id of ids) found.set(id, [...(found.get(id) ?? []), source.id]);
+      } catch (err) {
+        target.errors.push(`${source.title}: ${err.message}`);
+      }
+    }));
+    const fresh = [...found.keys()].filter((id) => !target.videos.has(id));
+    try {
+      for (const v of await getVideos(settings.apiKey, fresh)) {
+        target.videos.set(v.id, { ...v, sources: [] });
+      }
+    } catch (err) {
+      target.errors.push(err.message);
+    }
+    for (const [id, sourceIds] of found) {
+      const v = target.videos.get(id);
+      if (v) v.sources = [...new Set([...v.sources, ...sourceIds])];
+    }
+    target.loaded = true;
+  })().finally(() => { target.pending = null; });
+  return target.pending;
+}
+
+function hasMore() {
+  return settings.sources.some((s) => feed.next.get(s.id) !== null);
+}
+
+function card(v) {
+  const date = new Date(v.published).toLocaleDateString(undefined, { dateStyle: 'medium' });
+  return el('li', {},
+    el('a', { className: 'card', href: `#/watch/${v.id}` },
+      el('span', { className: 'thumb' },
+        el('img', { src: v.thumb, alt: '', loading: 'lazy' }),
+        el('span', { className: 'length' }, v.live === 'live' ? 'Live' : formatDuration(v.seconds))),
+      el('span', { className: 'title' }, v.title),
+      el('span', { className: 'meta' }, `${v.channelTitle} · ${date}`)));
+}
+
+async function renderFeed(id) {
+  if (!settings.apiKey || !settings.sources.length) {
+    main.replaceChildren(el('section', { className: 'empty' },
+      el('h1', {}, 'Nothing here until you approve it'),
+      el('p', {}, settings.apiKey
+        ? 'Add the first channel or playlist you want to watch.'
+        : 'Add a YouTube API key, then the channels you want to watch.'),
+      el('a', { className: 'button', href: '#/settings' }, 'Open settings')));
+    return;
+  }
+
+  if (!settings.sources.some((s) => s.id === view.sourceId)) view.sourceId = '';
+  const status = el('p', { className: 'status', role: 'status' });
+  const errors = el('div', { role: 'alert' });
+  const grid = el('ul', { className: 'grid' });
+  const more = el('button', { type: 'button', hidden: true }, 'Load older videos');
+
+  const draw = () => {
+    const shown = selectVideos([...feed.videos.values()], { ...settings, ...view });
+    grid.replaceChildren(...shown.map(card));
+    errors.replaceChildren(...feed.errors.map((e) => el('p', { className: 'error' }, e)));
+    status.textContent = feed.pending ? 'Loading videos…'
+      : shown.length || feed.errors.length ? ''
+      : 'No loaded videos match your filters.';
+    more.hidden = !feed.loaded || !hasMore();
+    more.disabled = Boolean(feed.pending);
+  };
+  const fetchMore = async () => {
+    const pending = loadPage();
+    draw();
+    await pending;
+    if (id === renderId) draw();
+  };
+  more.onclick = fetchMore;
+
+  main.replaceChildren(
+    el('div', { className: 'toolbar' },
+      el('input', {
+        type: 'search', value: view.query, placeholder: 'Search loaded videos',
+        'aria-label': 'Search loaded videos',
+        oninput: (e) => { view.query = e.target.value; draw(); },
+      }),
+      el('select', {
+        'aria-label': 'Show videos from',
+        onchange: (e) => { view.sourceId = e.target.value; draw(); },
+      },
+      el('option', { value: '' }, 'Everything approved'),
+      ...settings.sources.map((s) => el('option', { value: s.id, selected: s.id === view.sourceId }, s.title))),
+      el('button', { type: 'button', onclick: () => { resetFeed(); fetchMore(); } }, 'Refresh')),
+    errors, status, grid, more);
+
+  if (feed.loaded) draw();
+  else await fetchMore();
+}
+
+// Returns the video only if it comes from an approved channel or playlist.
+async function findApproved(videoId) {
+  if (!feed.loaded && settings.sources.length) await loadPage();
+  if (feed.videos.has(videoId)) return feed.videos.get(videoId);
+  const [video] = settings.apiKey ? await getVideos(settings.apiKey, [videoId]) : [];
+  return settings.sources.some((s) => s.id === video?.channelId) ? video : null;
+}
+
+async function renderWatch(id, videoId) {
+  main.replaceChildren(el('p', { className: 'status', role: 'status' }, 'Loading video…'));
+  let video;
+  let problem = 'This video is not from a channel or playlist you approved.';
+  try {
+    video = await findApproved(videoId);
+  } catch (err) {
+    problem = err.message;
+  }
+  if (id !== renderId) return;
+  if (!video) {
+    main.replaceChildren(el('section', { className: 'empty' },
+      el('h1', {}, 'Video not available here'), el('p', {}, problem),
+      el('a', { className: 'button', href: '#/' }, 'Back to videos')));
+    return;
+  }
+
+  const box = el('div', { className: 'player' });
+  const finish = (message) => box.replaceChildren(el('div', { className: 'finished' },
+    el('p', {}, message),
+    el('a', { className: 'button', href: '#/' }, 'Back to videos'),
+    el('button', { type: 'button', onclick: start }, 'Play again')));
+  function start() {
+    box.replaceChildren();
+    stopPlayer = play(box, video.id, { onEnd: () => finish('Finished.'), onError: finish });
+  }
+  main.replaceChildren(el('article', { className: 'watch' }, box,
+    el('h1', {}, video.title), el('p', { className: 'meta' }, video.channelTitle)));
+  start();
+}
+
+function renderSettings() {
+  const message = el('p', { role: 'status' });
+  const list = el('ul', { className: 'sources' });
+  const say = (text, isError = false) => {
+    message.textContent = text;
+    message.className = isError ? 'error' : 'status';
+  };
+
+  const drawList = () => list.replaceChildren(...(settings.sources.length
+    ? settings.sources.map((s) => el('li', {},
+      el('span', {}, s.title, el('small', {}, s.type === 'channel' ? 'Channel' : 'Playlist')),
+      el('button', {
+        type: 'button', 'aria-label': `Remove ${s.title}`,
+        onclick: () => {
+          settings.sources = settings.sources.filter((x) => x.id !== s.id);
+          save(settings);
+          resetFeed();
+          drawList();
+          say(`Removed ${s.title}.`);
+        },
+      }, 'Remove')))
+    : [el('li', { className: 'none' }, 'No channels or playlists yet.')]));
+
+  const keyInput = el('input', { id: 'key', type: 'password', autocomplete: 'off', value: settings.apiKey });
+  const sourceInput = el('input', { id: 'source', placeholder: '@handle or YouTube link', autocomplete: 'off' });
+  const addButton = el('button', { type: 'submit' }, 'Add');
+
+  const addSource = async (e) => {
+    e.preventDefault();
+    if (!settings.apiKey) return say('Save your API key first.', true);
+    const parsed = parseSource(sourceInput.value);
+    if (!parsed) return say('Enter an @handle, a channel link or a playlist link.', true);
+    addButton.disabled = true;
+    say('Looking it up…');
+    try {
+      const source = await resolveSource(settings.apiKey, parsed);
+      if (settings.sources.some((s) => s.id === source.id)) {
+        say(`${source.title} is already on your list.`);
+      } else {
+        settings.sources = [...settings.sources, source];
+        save(settings);
+        resetFeed();
+        drawList();
+        say(`Added ${source.title}.`);
+      }
+      sourceInput.value = '';
+    } catch (err) {
+      say(err.message, true);
+    } finally {
+      addButton.disabled = false;
+    }
+  };
+
+  const toggle = (name, label, hint) => el('label', { className: 'toggle' },
+    el('input', {
+      type: 'checkbox', checked: settings[name],
+      onchange: (e) => { settings[name] = e.target.checked; save(settings); },
+    }),
+    el('span', {}, label, el('small', {}, hint)));
+
+  drawList();
+  main.replaceChildren(el('div', { className: 'settings' },
+    el('h1', {}, 'Settings'), message,
+    el('section', {},
+      el('h2', {}, 'Approved channels and playlists'),
+      el('form', { onsubmit: addSource },
+        el('label', { htmlFor: 'source' }, 'Channel or playlist'),
+        el('div', { className: 'row' }, sourceInput, addButton)),
+      list),
+    el('section', {},
+      el('h2', {}, 'Filters'),
+      toggle('hideShorts', 'Hide videos of 3 minutes or less', 'Removes Shorts, and any regular video that short.'),
+      toggle('hideLive', 'Hide live streams', 'Finished streams still appear as normal videos.')),
+    el('section', {},
+      el('h2', {}, 'YouTube API key'),
+      el('form', {
+        onsubmit: (e) => {
+          e.preventDefault();
+          settings.apiKey = keyInput.value.trim();
+          save(settings);
+          resetFeed();
+          say(settings.apiKey ? 'API key saved.' : 'API key removed.');
+        },
+      },
+      el('label', { htmlFor: 'key' }, 'API key'),
+      el('div', { className: 'row' }, keyInput, el('button', { type: 'submit' }, 'Save'))),
+      el('p', { className: 'meta' }, 'Stored only in this browser and sent only to Google. The README explains how to get one.'))));
+}
+
+function route() {
+  stopPlayer?.();
+  stopPlayer = null;
+  const id = ++renderId;
+  const [page, arg] = location.hash.replace(/^#\/?/, '').split('/');
+  if (page === 'settings') renderSettings();
+  else if (page === 'watch' && /^[\w-]{11}$/.test(arg ?? '')) renderWatch(id, arg);
+  else renderFeed(id);
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener('hashchange', route);
+route();

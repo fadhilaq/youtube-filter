@@ -1,2 +1,38 @@
 # youtube-filter
-This repository is for creating a custom Youtube filter
+
+A small web app that shows only the YouTube channels and playlists you approve.
+It has no recommendations, comments or autoplay, and it hides Shorts-length videos.
+
+## Get a YouTube API key
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/) and create a project.
+2. Enable **YouTube Data API v3** for it.
+3. Under **Credentials**, create an API key.
+4. Restrict the key to the YouTube Data API v3 and, once the app is hosted, to its web address.
+
+The key is entered in the app's settings and stays in that browser. Do not commit it.
+Refreshing costs roughly 1 to 2 quota units per approved channel; the free default is 10,000 a day.
+
+## Run it
+
+```bash
+npm start
+```
+
+Open http://localhost:8000, go to Settings, save the key and add a channel.
+The app is plain static files with no build step, so any static host works.
+Opening `index.html` directly from disk does not.
+
+## Test
+
+```bash
+npm test
+```
+
+## Limits
+
+- The API does not label Shorts, so the filter hides every video of 3 minutes or less. You can turn it off.
+- Search covers only videos already loaded from your approved list.
+- Settings are saved per browser, so each device has its own list.
+- The video is YouTube's own embedded player. It can show ads, suggestions while paused, and links to youtube.com.
+- This filters the app, not the device: it does not block youtube.com, and anyone using the app can change its settings.
