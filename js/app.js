@@ -1,6 +1,8 @@
 import { formatDuration, parseSource, pickSuggestions, selectVideos } from './filters.js';
 import { getVideos, listVideoIds, resolveSource } from './youtube.js';
-import { KEY, load, save } from './store.js';
+import { KEY, load, loadHistory, save, saveHistory } from './store.js';
+import { KEEP_DAYS, addWatch, formatWatchTime, groupByDay, prune, totalSince } from './history.js';
+import { guidePage } from './guide.js';
 import { PIN_PATTERN, checkPin, createPin } from './pin.js';
 import { packSettings, unpackSettings } from './transfer.js';
 import { play } from './player.js';
@@ -80,11 +82,13 @@ function card(v) {
 async function renderFeed(id) {
   if (!settings.apiKey || !settings.sources.length) {
     main.replaceChildren(el('section', { className: 'empty' },
-      el('h1', {}, 'Nothing here until you approve it'),
+      el('h1', {}, 'Nothing here until you star it'),
       el('p', {}, settings.apiKey
-        ? 'Add the first channel or playlist you want to watch.'
-        : 'Add a YouTube API key, then the channels you want to watch.'),
-      el('a', { className: 'button', href: '#/settings' }, 'Open settings')));
+        ? 'Star the first channel or playlist you want to watch.'
+        : 'Add a YouTube API key, then star the channels you want to watch.'),
+      el('div', { className: 'choices' },
+        el('a', { className: 'button', href: '#/settings' }, 'Open settings'),
+        el('a', { className: 'button plain', href: '#/guide' }, 'How to set up'))));
     return;
   }
 
@@ -123,7 +127,7 @@ async function renderFeed(id) {
         'aria-label': 'Show videos from',
         onchange: (e) => { view.sourceId = e.target.value; draw(); },
       },
-      el('option', { value: '' }, 'Everything approved'),
+      el('option', { value: '' }, 'All starred'),
       ...settings.sources.map((s) => el('option', { value: s.id, selected: s.id === view.sourceId }, s.title))),
       el('button', { type: 'button', onclick: () => { resetFeed(); fetchMore(); } }, 'Refresh')),
     errors, status, grid, more);
@@ -143,7 +147,7 @@ async function findApproved(videoId) {
 async function renderWatch(id, videoId) {
   main.replaceChildren(el('p', { className: 'status', role: 'status' }, 'Loading video…'));
   let video;
-  let problem = 'This video is not from a channel or playlist you approved.';
+  let problem = 'This video is not from a channel or playlist you starred.';
   try {
     video = await findApproved(videoId);
   } catch (err) {
@@ -164,7 +168,11 @@ async function renderWatch(id, videoId) {
     el('button', { type: 'button', onclick: start }, 'Play again')));
   function start() {
     box.replaceChildren();
-    stopPlayer = play(box, video.id, { onEnd: () => finish('Finished.'), onError: finish });
+    stopPlayer = play(box, video.id, {
+      onEnd: () => finish('Finished.'),
+      onError: finish,
+      onWatch: (seconds) => saveHistory(addWatch(loadHistory(), video, seconds, new Date())),
+    });
   }
   const suggestions = pickSuggestions([...feed.videos.values()], settings, video.id);
   main.replaceChildren(el('div', { className: 'watch' },
@@ -172,7 +180,7 @@ async function renderWatch(id, videoId) {
       el('img', { src: 'icons/home.svg', alt: '' }), 'Home'),
     el('article', {}, box,
       el('h1', {}, video.title), el('p', { className: 'meta' }, video.channelTitle)),
-    el('ul', { className: 'suggestions', 'aria-label': 'More approved videos' }, ...suggestions.map(card))));
+    el('ul', { className: 'suggestions', 'aria-label': 'More starred videos' }, ...suggestions.map(card))));
   start();
 }
 
@@ -186,7 +194,7 @@ function renderLock(id, onUnlock) {
   const input = pinInput('unlock');
   const button = el('button', { type: 'submit' }, 'Unlock');
   main.replaceChildren(el('div', { className: 'settings' },
-    el('h1', {}, 'Settings are locked'),
+    el('h1', {}, 'Locked for parents'),
     el('form', {
       onsubmit: async (e) => {
         e.preventDefault();
@@ -218,6 +226,36 @@ function renderLock(id, onUnlock) {
   input.focus();
 }
 
+function renderHistory() {
+  const now = new Date();
+  const entries = prune(loadHistory(), now);
+  const dayName = (day) => new Date(`${day}T00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  const time = (ms) => new Date(ms).toLocaleTimeString(undefined, { timeStyle: 'short' });
+
+  main.replaceChildren(el('div', { className: 'settings' },
+    el('h1', {}, 'History'),
+    el('p', { className: 'totals' },
+      'Today: ', el('strong', {}, formatWatchTime(totalSince(entries, 1, now))),
+      ' · Last 7 days: ', el('strong', {}, formatWatchTime(totalSince(entries, 7, now)))),
+    el('p', { className: 'meta' }, `Counts the time videos were playing on this device. Kept for ${KEEP_DAYS} days.`),
+    ...(entries.length ? groupByDay(entries).map((d) => el('section', {},
+      el('h2', {}, dayName(d.day), el('small', {}, `${formatWatchTime(d.seconds)} watched`)),
+      el('ul', {}, ...d.entries.map((e) => el('li', {},
+        el('a', { className: 'watched', href: `#/watch/${e.id}` },
+          el('span', { className: 'thumb' }, el('img', { src: e.thumb, alt: '', loading: 'lazy' })),
+          el('span', {}, el('span', { className: 'title' }, e.title),
+            el('small', {}, `${e.channelTitle} · ${formatWatchTime(e.seconds)} · last at ${time(e.last)}`))))))))
+      : [el('section', {}, el('p', {}, 'No videos watched yet.'))]),
+    el('button', {
+      type: 'button', hidden: !entries.length,
+      onclick: () => {
+        if (!confirm('Delete all viewing history on this device?')) return;
+        saveHistory([]);
+        renderHistory();
+      },
+    }, 'Clear history')));
+}
+
 // Offers to replace this device's settings with those from a setup link.
 function renderSetup(text) {
   const data = unpackSettings(text);
@@ -237,7 +275,7 @@ function renderSetup(text) {
   };
   main.replaceChildren(el('section', { className: 'empty' },
     el('h1', {}, 'Set up this device?'),
-    el('p', {}, "This replaces this device's API key, filters and approved list with:"),
+    el('p', {}, "This replaces this device's API key, filters and starred list with:"),
     el('ul', {}, ...(data.sources.length
       ? data.sources.map((s) => el('li', {}, s.title)) : [el('li', {}, 'No channels or playlists')])),
     el('p', {}, data.pin ? 'The parent PIN from the other device will be used.' : 'The link has no parent PIN.'),
@@ -271,7 +309,7 @@ function renderSettings() {
 
   const keyInput = el('input', { id: 'key', type: 'password', autocomplete: 'off', value: settings.apiKey });
   const sourceInput = el('input', { id: 'source', placeholder: '@handle or YouTube link', autocomplete: 'off' });
-  const addButton = el('button', { type: 'submit' }, 'Add');
+  const addButton = el('button', { type: 'submit' }, 'Star');
 
   const addSource = async (e) => {
     e.preventDefault();
@@ -283,13 +321,13 @@ function renderSettings() {
     try {
       const source = await resolveSource(settings.apiKey, parsed);
       if (settings.sources.some((s) => s.id === source.id)) {
-        say(`${source.title} is already on your list.`);
+        say(`${source.title} is already starred.`);
       } else {
         settings.sources = [...settings.sources, source];
         save(settings);
         resetFeed();
         drawList();
-        say(`Added ${source.title}.`);
+        say(`Starred ${source.title}.`);
       }
       sourceInput.value = '';
     } catch (err) {
@@ -329,7 +367,7 @@ function renderSettings() {
     save(settings);
     newPin.value = repeatPin.value = '';
     removePin.hidden = false;
-    say('PIN saved. Settings lock when you leave this page.');
+    say('PIN saved. Settings and History lock when you leave this page.');
   };
 
   const linkBox = el('input', { readOnly: true, hidden: true, 'aria-label': 'Setup link', onfocus: () => linkBox.select() });
@@ -351,7 +389,7 @@ function renderSettings() {
   main.replaceChildren(el('div', { className: 'settings' },
     el('h1', {}, 'Settings'), message,
     el('section', {},
-      el('h2', {}, 'Approved channels and playlists'),
+      el('h2', {}, 'Starred channels and playlists'),
       el('form', { onsubmit: addSource },
         el('label', { htmlFor: 'source' }, 'Channel or playlist'),
         el('div', { className: 'row' }, sourceInput, addButton)),
@@ -370,7 +408,7 @@ function renderSettings() {
       removePin),
     el('section', {},
       el('h2', {}, 'Set up another device'),
-      el('p', { className: 'meta' }, 'Copies a link with your API key, approved list, filters and PIN. Send it only to yourself. Later changes need a new link.'),
+      el('p', { className: 'meta' }, 'Copies a link with your API key, starred list, filters and PIN. Send it only to yourself. Later changes need a new link.'),
       el('button', { type: 'button', onclick: copyLink }, 'Copy setup link'),
       el('div', { className: 'row' }, linkBox)),
     el('section', {},
@@ -386,7 +424,8 @@ function renderSettings() {
       },
       el('label', { htmlFor: 'key' }, 'API key'),
       el('div', { className: 'row' }, keyInput, el('button', { type: 'submit' }, 'Save'))),
-      el('p', { className: 'meta' }, 'Stored only in this browser and sent only to Google. The README explains how to get one.'))));
+      el('p', { className: 'meta' }, 'Stored only in this browser and sent only to Google. ',
+        el('a', { href: '#/guide' }, 'How to get a free key')))));
 }
 
 function route() {
@@ -396,6 +435,8 @@ function route() {
   const [page, arg] = location.hash.replace(/^#\/?/, '').split('/');
   const guarded = (show) => (settings.pin ? renderLock(id, show) : show());
   if (page === 'settings') guarded(renderSettings);
+  else if (page === 'history') guarded(renderHistory);
+  else if (page === 'guide') main.replaceChildren(guidePage(el));
   else if (page === 'setup') guarded(() => renderSetup(arg ?? ''));
   else if (page === 'watch' && /^[\w-]{11}$/.test(arg ?? '')) renderWatch(id, arg);
   else renderFeed(id);

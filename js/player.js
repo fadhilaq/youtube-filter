@@ -1,3 +1,4 @@
+const TICK_MS = 5000;
 let apiReady;
 
 function loadApi() {
@@ -15,11 +16,24 @@ function loadApi() {
 }
 
 // Plays a video in `box`. The player is removed when the video ends, so
-// YouTube's end-screen suggestions never stay up. Returns a stop function.
-export function play(box, videoId, { onEnd, onError }) {
+// YouTube's end-screen suggestions never stay up. onWatch receives the seconds
+// spent playing, every few seconds. Returns a stop function.
+export function play(box, videoId, { onEnd, onError, onWatch }) {
   let player;
   let stopped = false;
+  let playingSince = null;
+  const count = () => {
+    if (playingSince === null) return;
+    const now = performance.now();
+    // Cap the gap, so a tablet that slept mid-video does not add hours.
+    onWatch(Math.min(now - playingSince, 60_000) / 1000);
+    playingSince = now;
+  };
+  const timer = setInterval(count, TICK_MS);
   const stop = () => {
+    count();
+    playingSince = null;
+    clearInterval(timer);
     stopped = true;
     player?.destroy();
     player = undefined;
@@ -34,6 +48,9 @@ export function play(box, videoId, { onEnd, onError }) {
       playerVars: { rel: 0, playsinline: 1, iv_load_policy: 3, origin: location.origin },
       events: {
         onStateChange: (e) => {
+          if (stopped) return;
+          count();
+          playingSince = e.data === YT.PlayerState.PLAYING ? performance.now() : null;
           if (e.data === YT.PlayerState.ENDED) {
             stop();
             onEnd();
@@ -46,7 +63,9 @@ export function play(box, videoId, { onEnd, onError }) {
       },
     });
   }).catch((err) => {
-    if (!stopped) onError(err.message);
+    if (stopped) return;
+    stop();
+    onError(err.message);
   });
   return stop;
 }
