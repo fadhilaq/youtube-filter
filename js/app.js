@@ -1,6 +1,7 @@
 import { formatDuration, parseSource, selectVideos } from './filters.js';
 import { getVideos, listVideoIds, resolveSource } from './youtube.js';
-import { load, save } from './store.js';
+import { KEY, load, save } from './store.js';
+import { PIN_PATTERN, checkPin, createPin } from './pin.js';
 import { play } from './player.js';
 
 const main = document.querySelector('main');
@@ -169,6 +170,48 @@ async function renderWatch(id, videoId) {
   start();
 }
 
+function pinInput(id) {
+  return el('input', { id, type: 'password', inputmode: 'numeric', autocomplete: 'off', maxLength: 8 });
+}
+
+// Asks for the PIN on every visit to Settings.
+function renderLock(id) {
+  const message = el('p', { role: 'alert', className: 'error' });
+  const input = pinInput('unlock');
+  const button = el('button', { type: 'submit' }, 'Unlock');
+  main.replaceChildren(el('div', { className: 'settings' },
+    el('h1', {}, 'Settings are locked'),
+    el('form', {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+          const { ok, record } = await checkPin(settings.pin, input.value);
+          settings.pin = record;
+          save(settings);
+          if (id !== renderId) return;
+          if (ok) {
+            renderSettings();
+            return;
+          }
+          const wait = Math.ceil((record.lockedUntil - Date.now()) / 1000);
+          message.textContent = wait > 0
+            ? `Too many wrong tries. Try again in ${wait} seconds.` : 'Wrong PIN.';
+        } catch {
+          message.textContent = 'The PIN could not be checked. Open the app over https or on localhost.';
+        }
+        button.disabled = false;
+        input.value = '';
+        input.focus();
+      },
+    },
+    el('label', { htmlFor: 'unlock' }, 'Parent PIN'),
+    el('div', { className: 'row' }, input, button)),
+    message));
+  input.focus();
+}
+
 function renderSettings() {
   const message = el('p', { role: 'status' });
   const list = el('ul', { className: 'sources' });
@@ -229,6 +272,32 @@ function renderSettings() {
     }),
     el('span', {}, label, el('small', {}, hint)));
 
+  const newPin = pinInput('pin');
+  const repeatPin = pinInput('pin2');
+  const removePin = el('button', {
+    type: 'button', hidden: !settings.pin,
+    onclick: () => {
+      settings.pin = null;
+      save(settings);
+      removePin.hidden = true;
+      say('PIN removed. Anyone can now change these settings.');
+    },
+  }, 'Remove PIN');
+  const savePin = async (e) => {
+    e.preventDefault();
+    if (!PIN_PATTERN.test(newPin.value)) return say('Use 4 to 8 digits for the PIN.', true);
+    if (newPin.value !== repeatPin.value) return say('The two PINs do not match.', true);
+    try {
+      settings.pin = await createPin(newPin.value);
+    } catch {
+      return say('A PIN needs the app to be opened over https or on localhost.', true);
+    }
+    save(settings);
+    newPin.value = repeatPin.value = '';
+    removePin.hidden = false;
+    say('PIN saved. Settings lock when you leave this page.');
+  };
+
   drawList();
   main.replaceChildren(el('div', { className: 'settings' },
     el('h1', {}, 'Settings'), message,
@@ -242,6 +311,14 @@ function renderSettings() {
       el('h2', {}, 'Filters'),
       toggle('hideShorts', 'Hide videos of 3 minutes or less', 'Removes Shorts, and any regular video that short.'),
       toggle('hideLive', 'Hide live streams', 'Finished streams still appear as normal videos.')),
+    el('section', {},
+      el('h2', {}, 'Parent PIN'),
+      el('form', { onsubmit: savePin },
+        el('label', { htmlFor: 'pin' }, 'New PIN (4 to 8 digits)'),
+        el('div', { className: 'row' }, newPin),
+        el('label', { htmlFor: 'pin2' }, 'Repeat new PIN'),
+        el('div', { className: 'row' }, repeatPin, el('button', { type: 'submit' }, 'Save PIN'))),
+      removePin),
     el('section', {},
       el('h2', {}, 'YouTube API key'),
       el('form', {
@@ -263,11 +340,16 @@ function route() {
   stopPlayer = null;
   const id = ++renderId;
   const [page, arg] = location.hash.replace(/^#\/?/, '').split('/');
-  if (page === 'settings') renderSettings();
+  if (page === 'settings') settings.pin ? renderLock(id) : renderSettings();
   else if (page === 'watch' && /^[\w-]{11}$/.test(arg ?? '')) renderWatch(id, arg);
   else renderFeed(id);
   window.scrollTo(0, 0);
 }
 
 window.addEventListener('hashchange', route);
+// Another tab changed the settings: reload, so this one cannot save old ones
+// over them (which could undo a new PIN).
+window.addEventListener('storage', (e) => {
+  if (e.key === KEY || e.key === null) location.reload();
+});
 route();

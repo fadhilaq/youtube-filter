@@ -58,6 +58,9 @@ small { display: block; }
 
 .settings { max-width: 40rem; margin: 0 auto; }
 .settings section { border-top: 1px solid var(--line); padding: 1.5rem 0; }
+.settings > [role=status]:not(:empty) { position: sticky; top: 0; z-index: 1; margin: 0; padding: .75rem 0; background: var(--bg); }
+.settings form > .row + label { margin-top: .75rem; }
+.settings form + button { margin-top: .75rem; }
 .settings form > label { display: block; margin-bottom: .25rem; }
 .sources { margin-top: 1rem; }
 .sources li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem 0; }

@@ -1,5 +1,5 @@
-const KEY = 'youtube-filter';
-const DEFAULTS = { apiKey: '', sources: [], hideShorts: true, hideLive: false };
+export const KEY = 'youtube-filter';
+const DEFAULTS = { apiKey: '', sources: [], hideShorts: true, hideLive: false, pin: null };
 
 export function load() {
   try {

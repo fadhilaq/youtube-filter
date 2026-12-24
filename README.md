@@ -23,6 +23,17 @@ Open http://localhost:8000, go to Settings, save the key and add a channel.
 The app is plain static files with no build step, so any static host works.
 Opening `index.html` directly from disk does not.
 
+## Set it up for a child
+
+1. Add the approved channels and playlists, then set a parent PIN in Settings.
+2. Block youtube.com as a site using the device's parental controls. Allow the app's own address,
+   and check that videos still play: the embedded player loads from `www.youtube-nocookie.com`
+   and its script from `www.youtube.com/iframe_api`, so some blockers will stop it too.
+3. Watch a few videos in the app yourself first. Approving a channel approves everything it uploads
+   later; a playlist is narrower, but its owner can still add to it.
+
+If you forget the PIN, clear the browser's data for the app. That also removes the key and the approved list.
+
 ## Test
 
 ```bash
@@ -35,4 +46,5 @@ npm test
 - Search covers only videos already loaded from your approved list.
 - Settings are saved per browser, so each device has its own list.
 - The video is YouTube's own embedded player. It can show ads, suggestions while paused, and links to youtube.com.
-- This filters the app, not the device: it does not block youtube.com, and anyone using the app can change its settings.
+- This filters the app, not the device: it does not block youtube.com.
+- The parent PIN deters casual changes. Someone who can use developer tools or clear the browser's data can get past it.
