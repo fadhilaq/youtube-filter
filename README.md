@@ -1,2 +1,62 @@
 # youtube-filter
-This repository is for creating a custom Youtube filter
+
+A small web app that shows only the YouTube channels and playlists you approve.
+It has no recommendations, comments or autoplay, and it hides Shorts-length videos.
+
+## Get a YouTube API key
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/) and create a project.
+2. Enable **YouTube Data API v3** for it.
+3. Under **Credentials**, create an API key.
+4. Restrict the key to the YouTube Data API v3 and, once the app is hosted, to its web address.
+
+The key is entered in the app's settings and stays in that browser. Do not commit it.
+Refreshing costs roughly 1 to 2 quota units per approved channel; the free default is 10,000 a day.
+
+## Run it
+
+```bash
+npm start
+```
+
+Open http://localhost:8000, go to Settings, save the key and add a channel.
+The app is plain static files with no build step, so any static host works.
+Opening `index.html` directly from disk does not.
+
+## Put it online with GitHub Pages
+
+1. Merge the app into the `main` branch.
+2. On a free GitHub plan the repository must be public: **Settings > General > Danger Zone > Change visibility**.
+3. In **Settings > Pages**, choose **Deploy from a branch**, then `main` and `/ (root)`, and save.
+4. After a minute or two the app is at https://fadhilaq.github.io/youtube-filter/.
+5. In the Google Cloud console, restrict the API key to the website `https://fadhilaq.github.io/*`.
+   Use the address without `/youtube-filter`, because browsers send Google only the first part.
+   Add `http://localhost:8000/*` too if you also run it on your computer.
+
+The page is public, but it contains no key or approved list. Enter those on each device.
+
+## Set it up for a child
+
+1. Add the approved channels and playlists, then set a parent PIN in Settings.
+2. Block youtube.com as a site using the device's parental controls. Allow the app's own address,
+   and check that videos still play: the embedded player loads from `www.youtube-nocookie.com`
+   and its script from `www.youtube.com/iframe_api`, so some blockers will stop it too.
+3. Watch a few videos in the app yourself first. Approving a channel approves everything it uploads
+   later; a playlist is narrower, but its owner can still add to it.
+
+If you forget the PIN, clear the browser's data for the app. That also removes the key and the approved list.
+
+## Test
+
+```bash
+npm test
+```
+
+## Limits
+
+- The API does not label Shorts, so the filter hides every video of 3 minutes or less. You can turn it off.
+- Search covers only videos already loaded from your approved list.
+- Settings are saved per browser, so each device has its own list.
+- The video is YouTube's own embedded player. It can show ads, suggestions while paused, and links to youtube.com.
+- This filters the app, not the device: it does not block youtube.com.
+- The parent PIN deters casual changes. Someone who can use developer tools or clear the browser's data can get past it.
