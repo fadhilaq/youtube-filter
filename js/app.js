@@ -1,7 +1,8 @@
-import { formatDuration, parseSource, selectVideos } from './filters.js';
+import { formatDuration, parseSource, pickSuggestions, selectVideos } from './filters.js';
 import { getVideos, listVideoIds, resolveSource } from './youtube.js';
 import { KEY, load, save } from './store.js';
 import { PIN_PATTERN, checkPin, createPin } from './pin.js';
+import { packSettings, unpackSettings } from './transfer.js';
 import { play } from './player.js';
 
 const main = document.querySelector('main');
@@ -165,8 +166,13 @@ async function renderWatch(id, videoId) {
     box.replaceChildren();
     stopPlayer = play(box, video.id, { onEnd: () => finish('Finished.'), onError: finish });
   }
-  main.replaceChildren(el('article', { className: 'watch' }, box,
-    el('h1', {}, video.title), el('p', { className: 'meta' }, video.channelTitle)));
+  const suggestions = pickSuggestions([...feed.videos.values()], settings, video.id);
+  main.replaceChildren(el('div', { className: 'watch' },
+    el('a', { className: 'home', href: '#/' },
+      el('img', { src: 'icons/home.svg', alt: '' }), 'Home'),
+    el('article', {}, box,
+      el('h1', {}, video.title), el('p', { className: 'meta' }, video.channelTitle)),
+    el('ul', { className: 'suggestions', 'aria-label': 'More approved videos' }, ...suggestions.map(card))));
   start();
 }
 
@@ -174,8 +180,8 @@ function pinInput(id) {
   return el('input', { id, type: 'password', inputmode: 'numeric', autocomplete: 'off', maxLength: 8 });
 }
 
-// Asks for the PIN on every visit to Settings.
-function renderLock(id) {
+// Asks for the PIN, then calls onUnlock.
+function renderLock(id, onUnlock) {
   const message = el('p', { role: 'alert', className: 'error' });
   const input = pinInput('unlock');
   const button = el('button', { type: 'submit' }, 'Unlock');
@@ -192,7 +198,7 @@ function renderLock(id) {
           save(settings);
           if (id !== renderId) return;
           if (ok) {
-            renderSettings();
+            onUnlock();
             return;
           }
           const wait = Math.ceil((record.lockedUntil - Date.now()) / 1000);
@@ -210,6 +216,34 @@ function renderLock(id) {
     el('div', { className: 'row' }, input, button)),
     message));
   input.focus();
+}
+
+// Offers to replace this device's settings with those from a setup link.
+function renderSetup(text) {
+  const data = unpackSettings(text);
+  if (!data) {
+    main.replaceChildren(el('section', { className: 'empty' },
+      el('h1', {}, 'This setup link is incomplete'),
+      el('p', {}, 'Copy it again from Settings on the other device, and open the whole link.'),
+      el('a', { className: 'button', href: '#/' }, 'Back to videos')));
+    return;
+  }
+  const apply = () => {
+    // Keep this device's PIN if the link does not carry one.
+    Object.assign(settings, data, { pin: data.pin ?? settings.pin });
+    save(settings);
+    resetFeed();
+    location.replace('#/');
+  };
+  main.replaceChildren(el('section', { className: 'empty' },
+    el('h1', {}, 'Set up this device?'),
+    el('p', {}, "This replaces this device's API key, filters and approved list with:"),
+    el('ul', {}, ...(data.sources.length
+      ? data.sources.map((s) => el('li', {}, s.title)) : [el('li', {}, 'No channels or playlists')])),
+    el('p', {}, data.pin ? 'The parent PIN from the other device will be used.' : 'The link has no parent PIN.'),
+    el('div', { className: 'choices' },
+      el('button', { type: 'submit', onclick: apply }, 'Set up this device'),
+      el('a', { className: 'button plain', href: '#/' }, 'Cancel'))));
 }
 
 function renderSettings() {
@@ -298,6 +332,21 @@ function renderSettings() {
     say('PIN saved. Settings lock when you leave this page.');
   };
 
+  const linkBox = el('input', { readOnly: true, hidden: true, 'aria-label': 'Setup link', onfocus: () => linkBox.select() });
+  const copyLink = async () => {
+    if (!settings.apiKey) return say('Save your API key first.', true);
+    const link = `${location.href.split('#')[0]}#/setup/${packSettings(settings)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      say('Setup link copied. Open it on the other device.');
+    } catch {
+      linkBox.value = link;
+      linkBox.hidden = false;
+      linkBox.focus();
+      say('Copy the setup link shown below.');
+    }
+  };
+
   drawList();
   main.replaceChildren(el('div', { className: 'settings' },
     el('h1', {}, 'Settings'), message,
@@ -320,6 +369,11 @@ function renderSettings() {
         el('div', { className: 'row' }, repeatPin, el('button', { type: 'submit' }, 'Save PIN'))),
       removePin),
     el('section', {},
+      el('h2', {}, 'Set up another device'),
+      el('p', { className: 'meta' }, 'Copies a link with your API key, approved list, filters and PIN. Send it only to yourself. Later changes need a new link.'),
+      el('button', { type: 'button', onclick: copyLink }, 'Copy setup link'),
+      el('div', { className: 'row' }, linkBox)),
+    el('section', {},
       el('h2', {}, 'YouTube API key'),
       el('form', {
         onsubmit: (e) => {
@@ -340,7 +394,9 @@ function route() {
   stopPlayer = null;
   const id = ++renderId;
   const [page, arg] = location.hash.replace(/^#\/?/, '').split('/');
-  if (page === 'settings') settings.pin ? renderLock(id) : renderSettings();
+  const guarded = (show) => (settings.pin ? renderLock(id, show) : show());
+  if (page === 'settings') guarded(renderSettings);
+  else if (page === 'setup') guarded(() => renderSetup(arg ?? ''));
   else if (page === 'watch' && /^[\w-]{11}$/.test(arg ?? '')) renderWatch(id, arg);
   else renderFeed(id);
   window.scrollTo(0, 0);
