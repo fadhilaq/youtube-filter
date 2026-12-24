@@ -7,13 +7,13 @@ export function guidePage(el) {
   const section = (title, ...body) => el('section', {}, el('h2', {}, title), ...body);
 
   return el('div', { className: 'settings guide' },
-    el('h1', {}, 'Set up your own starD'),
-    el('p', {}, 'starD shows only the YouTube channels and playlists you star. You need a Google account. Everything you enter stays in your own browser, so your list is separate from everyone else\'s.'),
+    el('h1', {}, 'Set up your own star.D'),
+    el('p', {}, 'star.D shows only the YouTube channels and playlists you star. You need a Google account. Everything you enter stays in your own browser, so your list is separate from everyone else\'s.'),
 
     section('1. Create a free YouTube API key',
-      el('p', {}, 'The key lets starD ask YouTube for the videos on your list. It needs no payment card; skip any offer of a free trial.'),
+      el('p', {}, 'The key lets star.D ask YouTube for the videos on your list. It needs no payment card; skip any offer of a free trial.'),
       steps(
-        [out('https://console.cloud.google.com/projectcreate', 'Create a Google Cloud project'), '. Any name works, such as ', b('starD'), '.'],
+        [out('https://console.cloud.google.com/projectcreate', 'Create a Google Cloud project'), '. Any name works, such as ', b('star.D'), '.'],
         ['Open ', out('https://console.cloud.google.com/apis/library/youtube.googleapis.com', 'YouTube Data API v3'), ', check that your new project is selected at the top, and choose ', b('Enable'), '.'],
         ['Open ', out('https://console.cloud.google.com/apis/credentials', 'Credentials'), ', then choose ', b('Create credentials'), ' and ', b('API key'), '.'],
         ['Under API restrictions, select only ', b('YouTube Data API v3'), '.'],
@@ -21,7 +21,7 @@ export function guidePage(el) {
         ['Create the key and copy it. Google can take about five minutes to apply the restrictions.'],
       )),
 
-    section('2. Save the key in starD',
+    section('2. Save the key in star.D',
       steps(
         [el('a', { href: '#/settings' }, 'Open Settings'), ' and paste the key under ', b('YouTube API key'), '.'],
         ['Choose ', b('Save'), '. Keep the key private, and never post it or show it in a screenshot.'],
@@ -44,11 +44,11 @@ export function guidePage(el) {
       )),
 
     section('How much is free?',
-      el('p', {}, 'Google gives each project 10,000 units a day. Opening starD with 10 starred channels uses about 15, and watching videos from your list uses none. If you run out, new videos stop loading until midnight Pacific time. You are not charged.')),
+      el('p', {}, 'Google gives each project 10,000 units a day. Opening star.D with 10 starred channels uses about 15, and watching videos from your list uses none. If you run out, new videos stop loading until midnight Pacific time. You are not charged.')),
 
     section('Privacy',
-      el('p', {}, 'starD has no accounts, server or tracking of its own. Your key, list, PIN and 30-day viewing history are stored in this browser. Clearing its data deletes them.'),
+      el('p', {}, 'star.D has no accounts, server or tracking of its own. Your key, list, PIN and 30-day viewing history are stored in this browser. Clearing its data deletes them.'),
       el('p', {}, 'Videos and video details come from YouTube, using the YouTube API Services and player, so Google receives those requests. See the ',
         out('https://www.youtube.com/t/terms', 'YouTube Terms of Service'), ' and ',
-        out('https://policies.google.com/privacy', 'Google Privacy Policy'), '. starD is not made or endorsed by YouTube.')));
+        out('https://policies.google.com/privacy', 'Google Privacy Policy'), '. star.D is not made or endorsed by YouTube.')));
 }
