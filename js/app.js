@@ -1,4 +1,4 @@
-import { formatDuration, parseSource, selectVideos } from './filters.js';
+import { formatDuration, parseSource, pickSuggestions, selectVideos } from './filters.js';
 import { getVideos, listVideoIds, resolveSource } from './youtube.js';
 import { KEY, load, save } from './store.js';
 import { PIN_PATTERN, checkPin, createPin } from './pin.js';
@@ -166,8 +166,13 @@ async function renderWatch(id, videoId) {
     box.replaceChildren();
     stopPlayer = play(box, video.id, { onEnd: () => finish('Finished.'), onError: finish });
   }
-  main.replaceChildren(el('article', { className: 'watch' }, box,
-    el('h1', {}, video.title), el('p', { className: 'meta' }, video.channelTitle)));
+  const suggestions = pickSuggestions([...feed.videos.values()], settings, video.id);
+  main.replaceChildren(el('div', { className: 'watch' },
+    el('a', { className: 'home', href: '#/' },
+      el('img', { src: 'icons/home.svg', alt: '' }), 'Home'),
+    el('article', {}, box,
+      el('h1', {}, video.title), el('p', { className: 'meta' }, video.channelTitle)),
+    el('ul', { className: 'suggestions', 'aria-label': 'More approved videos' }, ...suggestions.map(card))));
   start();
 }
 

@@ -52,7 +52,26 @@ small { display: block; }
 .empty ul { margin: 1rem 0; font-weight: 600; }
 .choices { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
 .button.plain { background: var(--surface); border-color: var(--line); color: var(--text); }
-.watch { max-width: 64rem; margin: 0 auto; }
+.watch { display: grid; gap: 1rem; }
+.watch article { min-width: 0; }
+/* The Home button replaces the header, so a child sees one clear way back. */
+body:has(.watch) > header { display: none; }
+.home {
+  justify-self: start; display: inline-flex; align-items: center; gap: .75rem;
+  min-height: 4.5rem; padding: .5rem 2rem .5rem 1.25rem; border-radius: 1.25rem;
+  background: #ffd166; color: #10241d; font-size: 1.75rem; font-weight: 700; text-decoration: none;
+}
+.home img { width: 3rem; height: 3rem; }
+.home:active { background: #f2bd45; }
+.suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.suggestions .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .25rem; }
+.suggestions .meta { display: none; }
+@media (min-width: 40rem) { .suggestions { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 60rem) and (orientation: landscape) {
+  .watch { grid-template-columns: minmax(0, 1fr) 13rem; }
+  .home { grid-column: 1 / -1; }
+  .suggestions { grid-template-columns: minmax(0, 1fr); align-content: start; gap: .6rem; }
+}
 .player { aspect-ratio: 16/9; background: #000; color: #fff; border-radius: .5rem; overflow: hidden; margin-bottom: 1rem; }
 .player iframe { display: block; width: 100%; height: 100%; border: 0; }
 .finished { height: 100%; display: flex; flex-wrap: wrap; gap: .5rem; align-content: center; justify-content: center; padding: 1rem; }

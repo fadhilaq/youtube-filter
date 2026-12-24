@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDuration, parseDuration, parseSource, selectVideos } from '../js/filters.js';
+import { formatDuration, parseDuration, parseSource, pickSuggestions, selectVideos } from '../js/filters.js';
 
 const ID = 'UC' + 'a'.repeat(22);
 
@@ -44,4 +44,17 @@ test('selectVideos filters and sorts newest first', () => {
   assert.deepEqual(ids({ hideShorts: false, hideLive: true }), ['new', 'old', 'short']);
   assert.deepEqual(ids({ hideShorts: true, sourceId: 's2' }), ['new']);
   assert.deepEqual(ids({ hideShorts: true, query: 'chan OLD' }), ['old']);
+});
+
+test('pickSuggestions offers only allowed videos, never the current one', () => {
+  const videos = Array.from({ length: 8 }, (_, i) => ({
+    id: `v${i}`, title: '', channelTitle: '', published: '2026', seconds: i === 0 ? 30 : 600,
+    live: 'none', embeddable: true, sources: ['s'],
+  }));
+  for (const random of [() => 0, () => 0.999, Math.random]) {
+    const ids = pickSuggestions(videos, { hideShorts: true }, 'v1', 4, random).map((v) => v.id);
+    assert.equal(new Set(ids).size, 4);
+    assert.ok(!ids.includes('v0') && !ids.includes('v1'));
+  }
+  assert.equal(pickSuggestions(videos.slice(0, 3), { hideShorts: true }, 'v1').length, 1);
 });

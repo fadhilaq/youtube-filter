@@ -1,7 +1,8 @@
 # youtube-filter
 
 A small web app that shows only the YouTube channels and playlists you approve.
-It has no recommendations, comments or autoplay, and it hides Shorts-length videos.
+It has no YouTube recommendations, comments or autoplay, and it hides Shorts-length videos.
+While a video plays, it suggests up to four others, only from your approved list.
 
 ## Get a YouTube API key
 

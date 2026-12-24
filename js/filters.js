@@ -71,3 +71,13 @@ export function selectVideos(videos, { hideShorts, hideLive, sourceId = '', quer
     })
     .sort((a, b) => b.published.localeCompare(a.published));
 }
+
+// A random few of the videos the filters allow, leaving out the current one.
+export function pickSuggestions(videos, options, currentId, count = 4, random = Math.random) {
+  const pool = selectVideos(videos, options).filter((v) => v.id !== currentId);
+  for (let i = 0; i < Math.min(count, pool.length); i++) {
+    const j = i + Math.floor(random() * (pool.length - i));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count);
+}
