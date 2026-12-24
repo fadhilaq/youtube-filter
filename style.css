@@ -49,6 +49,9 @@ small { display: block; }
 .error { color: var(--error); }
 
 .empty { max-width: 32rem; margin: 15vh auto; text-align: center; }
+.empty ul { margin: 1rem 0; font-weight: 600; }
+.choices { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
+.button.plain { background: var(--surface); border-color: var(--line); color: var(--text); }
 .watch { max-width: 64rem; margin: 0 auto; }
 .player { aspect-ratio: 16/9; background: #000; color: #fff; border-radius: .5rem; overflow: hidden; margin-bottom: 1rem; }
 .player iframe { display: block; width: 100%; height: 100%; border: 0; }

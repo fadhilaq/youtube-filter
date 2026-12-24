@@ -40,9 +40,11 @@ The page is public, but it contains no key or approved list. Enter those on each
 1. Open the app's web address in Chrome on the tablet.
 2. Tap the three dots, then **Add to Home screen**, then **Install**.
 3. Open it from the new icon. It runs full screen, without an address bar.
-4. In Settings, enter the API key, add the approved list and set the PIN.
+4. On the device where the app is already set up, open Settings and choose **Copy setup link**.
+   Send the link to yourself, open it in Chrome on the tablet and choose **Set up this device**.
 
-The same API key works on several devices, but it has to be entered on each one.
+Devices do not stay in sync: after changing the list, copy a new link and open it again.
+The link contains your API key, so do not share it, and delete the message afterwards.
 
 ## Set it up for a child
 
@@ -65,7 +67,7 @@ npm test
 
 - The API does not label Shorts, so the filter hides every video of 3 minutes or less. You can turn it off.
 - Search covers only videos already loaded from your approved list.
-- Settings are saved per browser, so each device has its own list.
+- Settings are saved per browser. A setup link copies them to another device, but does not keep them in sync.
 - The video is YouTube's own embedded player. It can show ads, suggestions while paused, and links to youtube.com.
 - This filters the app, not the device: it does not block youtube.com.
 - The parent PIN deters casual changes. Someone who can use developer tools or clear the browser's data can get past it.
