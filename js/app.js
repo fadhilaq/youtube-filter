@@ -1,7 +1,9 @@
-import { formatDuration, parseSource, pickSuggestions, selectVideos } from './filters.js';
-import { getVideos, listVideoIds, resolveSource } from './youtube.js';
+import { extendOrder, formatDuration, parseSource, pickSuggestions, selectVideos } from './filters.js';
+import { getSourceThumbs, getVideos, listVideoIds, resolveSource } from './youtube.js';
 import { KEY, load, loadHistory, save, saveHistory } from './store.js';
 import { KEEP_DAYS, addWatch, formatWatchTime, groupByDay, prune, totalSince } from './history.js';
+import { categoryMatcher, parseKeywords, sameName } from './categories.js';
+import { aboutPage } from './about.js';
 import { guidePage } from './guide.js';
 import { PIN_PATTERN, checkPin, createPin } from './pin.js';
 import { packSettings, unpackSettings } from './transfer.js';
@@ -9,13 +11,15 @@ import { play } from './player.js';
 
 const main = document.querySelector('main');
 const settings = load();
-const view = { sourceId: '', query: '' };
+// What the visitor has narrowed the list to. scope is a category name, or ''.
+let view = { scope: '', sourceId: '', query: '' };
+const ROW_VIDEOS = 8;
 let feed = newFeed();
 let stopPlayer = null;
 let renderId = 0; // Lets slow requests notice that the page has moved on.
 
 function newFeed() {
-  return { videos: new Map(), next: new Map(), errors: [], pending: null, loaded: false };
+  return { videos: new Map(), next: new Map(), errors: [], order: new Map(), pending: null, loaded: false };
 }
 
 function el(tag, props = {}, ...children) {
@@ -68,6 +72,8 @@ function hasMore() {
   return settings.sources.some((s) => feed.next.get(s.id) !== null);
 }
 
+const compact = new Intl.NumberFormat(undefined, { notation: 'compact' });
+
 function card(v) {
   const date = new Date(v.published).toLocaleDateString(undefined, { dateStyle: 'medium' });
   return el('li', {},
@@ -76,10 +82,10 @@ function card(v) {
         el('img', { src: v.thumb, alt: '', loading: 'lazy' }),
         el('span', { className: 'length' }, v.live === 'live' ? 'Live' : formatDuration(v.seconds))),
       el('span', { className: 'title' }, v.title),
-      el('span', { className: 'meta' }, `${v.channelTitle} · ${date}`)));
+      el('span', { className: 'meta' }, [v.channelTitle, v.views && `${compact.format(v.views)} views`, date].filter(Boolean).join(' · '))));
 }
 
-async function renderFeed(id) {
+async function renderFeed(id, category = null) {
   if (!settings.apiKey || !settings.sources.length) {
     main.replaceChildren(el('section', { className: 'empty' },
       el('h1', {}, 'Nothing here until you star it'),
@@ -88,52 +94,134 @@ async function renderFeed(id) {
         : 'Add a YouTube API key, then star the channels you want to watch.'),
       el('div', { className: 'choices' },
         el('a', { className: 'button', href: '#/settings' }, 'Open settings'),
-        el('a', { className: 'button plain', href: '#/guide' }, 'How to set up'))));
+        el('a', { className: 'button plain', href: '#/guide' }, 'How to set up'),
+        el('a', { className: 'button plain', href: '#/about' }, 'About star.D'))));
     return;
   }
 
+  const scope = category?.name ?? '';
+  if (view.scope !== scope) view = { scope, sourceId: '', query: '' };
   if (!settings.sources.some((s) => s.id === view.sourceId)) view.sourceId = '';
+  const inScope = category ? categoryMatcher(category, settings.sources) : () => true;
   const status = el('p', { className: 'status', role: 'status' });
   const errors = el('div', { role: 'alert' });
-  const grid = el('ul', { className: 'grid' });
+  const channels = el('div', { className: 'channels', role: 'group', 'aria-label': 'Channels' });
+  const results = el('div');
   const more = el('button', { type: 'button', hidden: true }, 'Load older videos');
+  const visible = (narrow) => {
+    extendOrder(feed.order, feed.videos.keys());
+    return selectVideos([...feed.videos.values()], { ...settings, ...narrow, order: feed.order }).filter(inScope);
+  };
 
-  const draw = () => {
-    const shown = selectVideos([...feed.videos.values()], { ...settings, ...view });
-    grid.replaceChildren(...shown.map(card));
+  const sorts = [['date', 'Newest'], ['views', 'Most viewed'], ['shuffle', 'Shuffle']].map(([sort, label]) => el('button', {
+    type: 'button', 'aria-pressed': settings.sort === sort,
+    onclick: () => {
+      if (sort === 'shuffle') feed.order.clear(); // Every press deals again.
+      settings.sort = sort;
+      save(settings);
+      for (const b of sorts) b.setAttribute('aria-pressed', b.textContent === label);
+      draw();
+    },
+  }, label));
+
+  let shownSources = null;
+  function drawChannels() {
+    // On a category page, offer only the channels that have videos in it.
+    const present = category && new Set(visible({}).flatMap((v) => v.sources));
+    const sources = settings.sources.filter((s) => !present || present.has(s.id) || s.id === view.sourceId);
+    const key = JSON.stringify(sources.map((s) => [s.id, s.thumb]));
+    if (key !== shownSources) {
+      shownSources = key;
+      channels.replaceChildren(...[{ id: '', title: 'All' }, ...sources].map((s) => {
+        const face = el('span', { className: 'face', 'aria-hidden': 'true' }, s.id ? s.title.slice(0, 1) : '★');
+        if (s.thumb) face.append(el('img', { src: s.thumb, alt: '', referrerPolicy: 'no-referrer', onerror: (e) => e.target.remove() }));
+        return el('button', {
+          type: 'button', value: s.id, title: s.title,
+          onclick: () => { view.sourceId = s.id; draw(); },
+        }, face, el('span', { className: 'name' }, s.title));
+      }));
+    }
+    for (const b of channels.children) b.setAttribute('aria-pressed', b.value === view.sourceId);
+  }
+
+  function draw() {
+    const shown = visible(view);
+    const grid = (videos) => el('ul', { className: 'grid' }, ...videos.map(card));
+    const blocks = [];
+    let rest = shown;
+    if (!category && !view.sourceId && !view.query.trim()) {
+      for (const c of settings.categories) {
+        const matches = categoryMatcher(c, settings.sources);
+        const videos = shown.filter(matches);
+        if (!videos.length) continue;
+        const href = `#/category/${encodeURIComponent(c.name)}`;
+        blocks.push(el('section', { className: 'category' },
+          el('div', { className: 'heading' }, el('h2', {}, c.name),
+            el('a', { className: 'button', href, 'aria-label': `More ${c.name}` }, 'More')),
+          grid(videos.slice(0, ROW_VIDEOS))));
+        rest = rest.filter((v) => !matches(v));
+      }
+      if (blocks.length && rest.length) blocks.push(el('h2', {}, 'More videos'));
+    }
+    if (rest.length) blocks.push(grid(rest));
+    results.replaceChildren(...blocks);
+    drawChannels();
     errors.replaceChildren(...feed.errors.map((e) => el('p', { className: 'error' }, e)));
     status.textContent = feed.pending ? 'Loading videos…'
       : shown.length || feed.errors.length ? ''
       : 'No loaded videos match your filters.';
     more.hidden = !feed.loaded || !hasMore();
     more.disabled = Boolean(feed.pending);
-  };
+  }
+
+  // A category or channel may have nothing on the next page, so try a few.
   const fetchMore = async () => {
-    const pending = loadPage();
-    draw();
-    await pending;
-    if (id === renderId) draw();
+    const before = visible(view).length;
+    for (let page = 0; page < 3; page++) {
+      const pending = loadPage();
+      draw();
+      await pending;
+      if (id !== renderId) return;
+      draw();
+      if (visible(view).length > before || feed.errors.length || !hasMore()) return;
+    }
   };
   more.onclick = fetchMore;
 
   main.replaceChildren(
+    ...(category ? [el('div', { className: 'heading' }, el('h1', {}, category.name), homeButton())] : []),
+    channels,
     el('div', { className: 'toolbar' },
       el('input', {
         type: 'search', value: view.query, placeholder: 'Search loaded videos',
         'aria-label': 'Search loaded videos',
         oninput: (e) => { view.query = e.target.value; draw(); },
       }),
-      el('select', {
-        'aria-label': 'Show videos from',
-        onchange: (e) => { view.sourceId = e.target.value; draw(); },
-      },
-      el('option', { value: '' }, 'All starred'),
-      ...settings.sources.map((s) => el('option', { value: s.id, selected: s.id === view.sourceId }, s.title))),
+      el('div', { className: 'sorts', role: 'group', 'aria-label': 'Sort videos' }, ...sorts),
       el('button', { type: 'button', onclick: () => { resetFeed(); fetchMore(); } }, 'Refresh')),
-    errors, status, grid, more);
+    errors, status, results, more);
 
+  addMissingThumbs().then((added) => { if (added && id === renderId) drawChannels(); });
   if (feed.loaded) draw();
   else await fetchMore();
+}
+
+// Channels starred before pictures were stored, or by a setup link, lack one.
+async function addMissingThumbs() {
+  const missing = settings.sources.filter((s) => s.thumb === undefined);
+  if (!missing.length) return false;
+  try {
+    const thumbs = await getSourceThumbs(settings.apiKey, missing);
+    for (const s of missing) s.thumb = thumbs.get(s.id) ?? '';
+    save(settings);
+    return true;
+  } catch {
+    return false; // The first letter of the name is shown instead.
+  }
+}
+
+function homeButton() {
+  return el('a', { className: 'home', href: '#/' }, el('img', { src: 'icons/home.svg', alt: '' }), 'Home');
 }
 
 // Returns the video only if it comes from an approved channel or playlist.
@@ -176,8 +264,7 @@ async function renderWatch(id, videoId) {
   }
   const suggestions = pickSuggestions([...feed.videos.values()], settings, video.id);
   main.replaceChildren(el('div', { className: 'watch' },
-    el('a', { className: 'home', href: '#/' },
-      el('img', { src: 'icons/home.svg', alt: '' }), 'Home'),
+    homeButton(),
     el('article', {}, box,
       el('h1', {}, video.title), el('p', { className: 'meta' }, video.channelTitle)),
     el('ul', { className: 'suggestions', 'aria-label': 'More starred videos' }, ...suggestions.map(card))));
@@ -275,7 +362,7 @@ function renderSetup(text) {
   };
   main.replaceChildren(el('section', { className: 'empty' },
     el('h1', {}, 'Set up this device?'),
-    el('p', {}, "This replaces this device's API key, filters and starred list with:"),
+    el('p', {}, "This replaces this device's API key, filters, categories and starred list with:"),
     el('ul', {}, ...(data.sources.length
       ? data.sources.map((s) => el('li', {}, s.title)) : [el('li', {}, 'No channels or playlists')])),
     el('p', {}, data.pin ? 'The parent PIN from the other device will be used.' : 'The link has no parent PIN.'),
@@ -306,6 +393,37 @@ function renderSettings() {
         },
       }, 'Remove')))
     : [el('li', { className: 'none' }, 'No channels or playlists yet.')]));
+
+  const categoryList = el('ul', { className: 'sources' });
+  const drawCategories = () => categoryList.replaceChildren(...(settings.categories.length
+    ? settings.categories.map((c) => el('li', {},
+      el('span', {}, c.name, el('small', {}, c.keywords.length ? `Also: ${c.keywords.join(', ')}` : 'Matches the name only')),
+      el('button', {
+        type: 'button', 'aria-label': `Remove category ${c.name}`,
+        onclick: () => {
+          settings.categories = settings.categories.filter((x) => x !== c);
+          save(settings);
+          drawCategories();
+          say(`Removed ${c.name}.`);
+        },
+      }, 'Remove')))
+    : [el('li', { className: 'none' }, 'No categories yet.')]));
+  const nameInput = el('input', { id: 'category', maxLength: 40, autocomplete: 'off' });
+  const wordsInput = el('input', { id: 'words', placeholder: 'e.g. ninjago, duplo', autocomplete: 'off' });
+  const saveCategory = (e) => {
+    e.preventDefault();
+    const name = nameInput.value.trim();
+    if (!name) return say('Give the category a name.', true);
+    const category = { name, keywords: parseKeywords(wordsInput.value) };
+    const exists = settings.categories.some((c) => sameName(c.name, name));
+    settings.categories = exists
+      ? settings.categories.map((c) => (sameName(c.name, name) ? category : c))
+      : [...settings.categories, category];
+    save(settings);
+    drawCategories();
+    nameInput.value = wordsInput.value = '';
+    say(`Saved ${name}.`);
+  };
 
   const keyInput = el('input', { id: 'key', type: 'password', autocomplete: 'off', value: settings.apiKey });
   const sourceInput = el('input', { id: 'source', placeholder: '@handle or YouTube link', autocomplete: 'off' });
@@ -386,6 +504,7 @@ function renderSettings() {
   };
 
   drawList();
+  drawCategories();
   main.replaceChildren(el('div', { className: 'settings' },
     el('h1', {}, 'Settings'), message,
     el('section', {},
@@ -394,6 +513,15 @@ function renderSettings() {
         el('label', { htmlFor: 'source' }, 'Channel or playlist'),
         el('div', { className: 'row' }, sourceInput, addButton)),
       list),
+    el('section', {},
+      el('h2', {}, 'Categories'),
+      el('p', { className: 'meta' }, 'Groups videos on the home page when the title, channel or playlist contains the name or one of the words. Categories without videos stay hidden. To change one, save it again with the same name.'),
+      el('form', { onsubmit: saveCategory },
+        el('label', { htmlFor: 'category' }, 'Category name'),
+        el('div', { className: 'row' }, nameInput),
+        el('label', { htmlFor: 'words' }, 'Other words or channel names, separated by commas (optional)'),
+        el('div', { className: 'row' }, wordsInput, el('button', { type: 'submit' }, 'Save category'))),
+      categoryList),
     el('section', {},
       el('h2', {}, 'Filters'),
       toggle('hideShorts', 'Hide videos of 3 minutes or less', 'Removes Shorts, and any regular video that short.'),
@@ -408,7 +536,7 @@ function renderSettings() {
       removePin),
     el('section', {},
       el('h2', {}, 'Set up another device'),
-      el('p', { className: 'meta' }, 'Copies a link with your API key, starred list, filters and PIN. Send it only to yourself. Later changes need a new link.'),
+      el('p', { className: 'meta' }, 'Copies a link with your API key, starred list, categories, filters and PIN. Send it only to yourself. Later changes need a new link.'),
       el('button', { type: 'button', onclick: copyLink }, 'Copy setup link'),
       el('div', { className: 'row' }, linkBox)),
     el('section', {},
@@ -428,6 +556,15 @@ function renderSettings() {
         el('a', { href: '#/guide' }, 'How to get a free key')))));
 }
 
+function findCategory(text = '') {
+  try {
+    const name = decodeURIComponent(text);
+    return settings.categories.find((c) => sameName(c.name, name)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function route() {
   stopPlayer?.();
   stopPlayer = null;
@@ -436,10 +573,11 @@ function route() {
   const guarded = (show) => (settings.pin ? renderLock(id, show) : show());
   if (page === 'settings') guarded(renderSettings);
   else if (page === 'history') guarded(renderHistory);
+  else if (page === 'about') main.replaceChildren(aboutPage(el));
   else if (page === 'guide') main.replaceChildren(guidePage(el));
   else if (page === 'setup') guarded(() => renderSetup(arg ?? ''));
   else if (page === 'watch' && /^[\w-]{11}$/.test(arg ?? '')) renderWatch(id, arg);
-  else renderFeed(id);
+  else renderFeed(id, page === 'category' ? findCategory(arg) : null);
   window.scrollTo(0, 0);
 }
 

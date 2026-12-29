@@ -1,6 +1,11 @@
+import { DEFAULT_CATEGORIES } from './categories.js';
+
 // The app's original name. Changing it would lose everyone's saved settings.
 export const KEY = 'youtube-filter';
-const DEFAULTS = { apiKey: '', sources: [], hideShorts: true, hideLive: false, pin: null };
+const DEFAULTS = {
+  apiKey: '', sources: [], categories: DEFAULT_CATEGORIES, sort: 'date',
+  hideShorts: true, hideLive: false, pin: null,
+};
 
 export function load() {
   try {

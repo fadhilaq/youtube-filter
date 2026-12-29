@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDuration, parseDuration, parseSource, pickSuggestions, selectVideos } from '../js/filters.js';
+import { extendOrder, formatDuration, parseDuration, parseSource, pickSuggestions, selectVideos } from '../js/filters.js';
 
 const ID = 'UC' + 'a'.repeat(22);
 
@@ -57,4 +57,17 @@ test('pickSuggestions offers only allowed videos, never the current one', () => 
     assert.ok(!ids.includes('v0') && !ids.includes('v1'));
   }
   assert.equal(pickSuggestions(videos.slice(0, 3), { hideShorts: true }, 'v1').length, 1);
+});
+
+test('videos sort by date, views or a shuffle that stays put', () => {
+  const videos = [['a', '2026-01-03', 5], ['b', '2026-01-02', 9], ['c', '2026-01-01', 7]].map(([id, published, views]) => ({
+    id, published, views, title: '', channelTitle: '', seconds: 600, live: 'none', embeddable: true, sources: [],
+  }));
+  const ids = (options) => selectVideos(videos, options).map((v) => v.id).join('');
+  assert.equal(ids({ sort: 'date' }), 'abc');
+  assert.equal(ids({ sort: 'views' }), 'bca');
+  const order = new Map();
+  extendOrder(order, ['c', 'a'], () => 0.5);
+  extendOrder(order, ['a', 'b', 'c'], () => 0);
+  assert.equal(ids({ sort: 'shuffle', order }).at(-1), 'b');
 });

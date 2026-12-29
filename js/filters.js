@@ -57,7 +57,15 @@ export function parseSource(input) {
   return null;
 }
 
-export function selectVideos(videos, { hideShorts, hideLive, sourceId = '', query = '' }) {
+// Gives every video without one a random place after those already placed, so
+// loading more videos does not move the ones on screen.
+export function extendOrder(order, ids, random = Math.random) {
+  const base = order.size;
+  for (const id of ids) if (!order.has(id)) order.set(id, base + random());
+}
+
+// `order` maps video ids to their shuffled place; see extendOrder.
+export function selectVideos(videos, { hideShorts, hideLive, sourceId = '', query = '', sort = 'date', order }) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return videos
     .filter((v) => {
@@ -69,7 +77,11 @@ export function selectVideos(videos, { hideShorts, hideLive, sourceId = '', quer
       const text = `${v.title} ${v.channelTitle}`.toLowerCase();
       return words.every((w) => text.includes(w));
     })
-    .sort((a, b) => b.published.localeCompare(a.published));
+    .sort((a, b) => {
+      if (sort === 'views' && a.views !== b.views) return b.views - a.views;
+      if (sort === 'shuffle' && order) return order.get(a.id) - order.get(b.id);
+      return b.published.localeCompare(a.published);
+    });
 }
 
 // A random few of the videos the filters allow, leaving out the current one.

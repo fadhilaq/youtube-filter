@@ -13,7 +13,7 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.5 system-ui, sans-serif; }
 header, main { max-width: 76rem; margin: 0 auto; padding: 1rem; }
-header { padding-block: 1.25rem; gap: 1rem; display: flex; justify-content: space-between; align-items: center; }
+header { padding-block: 1.25rem; gap: .5rem 1rem; flex-wrap: wrap; display: flex; justify-content: space-between; align-items: center; }
 header a { color: var(--accent); padding: .5rem 0; text-decoration: none; }
 header .brand { color: light-dark(#d2103a, #ff5c7c); flex: none; padding: 0; }
 .brand svg { display: block; height: clamp(2.6rem, 9vw, 4.5rem); width: auto; }
@@ -37,10 +37,31 @@ button[type=submit], .button { background: var(--accent); border-color: var(--ac
 .toolbar, .row { display: flex; gap: .5rem; }
 .toolbar { flex-wrap: wrap; margin-bottom: 1.25rem; }
 .toolbar input { flex: 1 1 14rem; min-width: 0; }
-.toolbar select { flex: 0 1 14rem; min-width: 0; }
+.sorts { display: flex; }
+.sorts button { border-radius: 0; margin-left: -1px; }
+.sorts button:first-child { border-radius: .5rem 0 0 .5rem; margin-left: 0; }
+.sorts button:last-child { border-radius: 0 .5rem .5rem 0; }
+.sorts [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.channels { display: flex; gap: .5rem; overflow-x: auto; margin-bottom: 1rem; padding: .25rem 0 .5rem; }
+.channels button { flex: 0 0 6.5rem; min-width: 0; padding: .4rem; border-color: transparent; background: none; }
+.channels .face { display: grid; place-items: center; position: relative; width: 5rem; height: 5rem; margin: 0 auto .35rem; border-radius: 50%; overflow: hidden; background: var(--line); font-size: 2rem; font-weight: 700; }
+.face img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.channels .name { display: block; font-size: .85rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.channels [aria-pressed=true] .face { outline: 4px solid var(--accent); }
+.channels [aria-pressed=true] .name { color: var(--accent); font-weight: 700; }
+.channels button { padding-top: .5rem; }
+
+.heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .75rem; }
+.heading h1, .heading h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.heading h1 { font-size: 2rem; }
+.category h2, .category + h2 { font-size: 1.5rem; }
+.category { margin-bottom: 2rem; }
+.points li { margin-bottom: .5rem; }
 .row input { flex: 1; min-width: 0; }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: 1.5rem 1rem; margin-bottom: 1.5rem; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; margin-bottom: 1.5rem; }
+@media (min-width: 48rem) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .card { display: block; color: inherit; text-decoration: none; }
 .card > .title { display: block; font-weight: 600; line-height: 1.35; margin-top: .5rem; overflow-wrap: anywhere; }
 .card:hover > .title { color: var(--accent); }

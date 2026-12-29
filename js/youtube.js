@@ -28,12 +28,27 @@ async function call(key, resource, params) {
   throw new ApiError(`YouTube refused the request: ${detail}`, reason);
 }
 
+const thumbOf = (snippet) => (snippet.thumbnails?.medium ?? snippet.thumbnails?.default)?.url ?? '';
+
+// Finds the pictures of stored sources. Returns a map from source id to URL.
+export async function getSourceThumbs(key, sources) {
+  const jobs = [];
+  for (const [type, resource] of [['channel', 'channels'], ['playlist', 'playlists']]) {
+    const ids = sources.filter((s) => s.type === type).map((s) => s.id);
+    for (let i = 0; i < ids.length; i += 50) {
+      jobs.push(call(key, resource, { part: 'snippet', id: ids.slice(i, i + 50).join(','), maxResults: 50 }));
+    }
+  }
+  const pages = await Promise.all(jobs);
+  return new Map(pages.flatMap((p) => p.items ?? []).map((i) => [i.id, thumbOf(i.snippet)]));
+}
+
 // Looks up a parsed source and returns the entry stored in the allowlist.
 export async function resolveSource(key, source) {
   if (source.type === 'playlist') {
     const { items = [] } = await call(key, 'playlists', { part: 'snippet', id: source.value });
     if (!items.length) throw new ApiError('No public playlist found at that address.', 'notFound');
-    return { id: source.value, type: 'playlist', title: items[0].snippet.title, playlistId: source.value };
+    return { id: source.value, type: 'playlist', title: items[0].snippet.title, playlistId: source.value, thumb: thumbOf(items[0].snippet) };
   }
   const { items = [] } = await call(key, 'channels', {
     part: 'snippet,contentDetails',
@@ -45,6 +60,7 @@ export async function resolveSource(key, source) {
     type: 'channel',
     title: items[0].snippet.title,
     playlistId: items[0].contentDetails.relatedPlaylists.uploads,
+    thumb: thumbOf(items[0].snippet),
   };
 }
 
@@ -69,7 +85,7 @@ export async function getVideos(key, ids) {
   const batches = [];
   for (let i = 0; i < ids.length; i += 50) batches.push(ids.slice(i, i + 50));
   const pages = await Promise.all(
-    batches.map((b) => call(key, 'videos', { part: 'snippet,contentDetails,status', id: b.join(',') })),
+    batches.map((b) => call(key, 'videos', { part: 'snippet,contentDetails,status,statistics', id: b.join(',') })),
   );
   return pages.flatMap((p) => p.items ?? []).map((v) => ({
     id: v.id,
@@ -77,7 +93,8 @@ export async function getVideos(key, ids) {
     channelId: v.snippet.channelId,
     channelTitle: v.snippet.channelTitle,
     published: v.snippet.publishedAt,
-    thumb: (v.snippet.thumbnails?.medium ?? v.snippet.thumbnails?.default)?.url ?? '',
+    thumb: thumbOf(v.snippet),
+    views: Number(v.statistics?.viewCount ?? 0),
     seconds: parseDuration(v.contentDetails.duration),
     live: v.snippet.liveBroadcastContent,
     embeddable: v.status.embeddable,
