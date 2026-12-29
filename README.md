@@ -6,7 +6,7 @@ A small web app that shows only the YouTube channels and playlists you star.
 The name is short for "starred".
 It has no YouTube recommendations, comments or autoplay, and it hides Shorts-length videos.
 The home page has a row of channel pictures, categories you define by keyword, and sorting by date, views or shuffle.
-While a video plays, it suggests up to four others, only from your starred list.
+While a video plays, it suggests up to eight others, only from your starred list.
 
 ## Use it yourself
 
