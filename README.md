@@ -28,6 +28,14 @@ Refreshing costs roughly 1 to 2 quota units per starred channel; the free defaul
 History shows what was played on this device and for how long, per day, for the last 30 days.
 It is locked by the parent PIN. Time counts only while a video is playing, and is not copied by setup links.
 
+## Ular Tangga Ceria
+
+[`ular-tangga/`](ular-tangga/) is a separate game in this repository: snakes and ladders in Indonesian for a 3 to 4 year old.
+Landing on a ladder or snake starts a spoken challenge. Failing on a ladder sends the piece back down; succeeding on a snake sends it back up.
+Parents switch each of the ten challenge types on or off, set its difficulty, and can add family names and photos, which stay in the browser.
+Once deployed it is at https://fadhilaq.github.io/youtube-filter/ular-tangga/.
+Pictures are from Microsoft's Fluent Emoji (MIT licence).
+
 ## Run it
 
 ```bash

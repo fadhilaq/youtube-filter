@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ular Tangga Ceria</title>
+  <meta name="claude:search" content="Permainan ular tangga berbahasa Indonesia untuk anak usia 3 sampai 4 tahun. Pemain melempar dadu di papan warna-warni, lalu menjawab tantangan bersuara (angka, warna, benda, keluarga, hewan, bentuk) saat bertemu tangga atau ular. Orang tua mengatur jenis dan tingkat tantangan. Snakes and ladders, board game, toddler learning game.">
+  <meta name="theme-color" content="#ffcf33">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Ular Tangga Ceria</h1>
+    <nav>
+      <button id="sound" type="button" aria-pressed="true">Suara nyala</button>
+      <button id="open-settings" type="button">Atur tantangan</button>
+    </nav>
+  </header>
+  <main id="game">
+    <div id="board" role="img" aria-label="Papan ular tangga"></div>
+    <section id="panel" aria-label="Permainan"></section>
+  </main>
+  <p id="status" class="sr" role="status"></p>
+
+  <dialog id="challenge" aria-labelledby="ch-prompt"></dialog>
+  <dialog id="settings" aria-labelledby="set-title"></dialog>
+  <div id="confetti" aria-hidden="true"></div>
+  <noscript>Permainan ini memerlukan JavaScript.</noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
